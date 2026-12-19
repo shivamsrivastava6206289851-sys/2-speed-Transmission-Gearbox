@@ -1,0 +1,573 @@
+
+Two-speed transmission for a campus maintenance e-cart
+=======================================================
+Complete design calculations for the project.
+
+Part A reproduces every calculation in the design doc
+"Two-Speed Transmission - Shaft and Bearing Design" (rev 73):
+    1  design basis (ratios, output speed and torque, centre distances)
+    2  shaft speeds, torques and free-gear slip
+    3  gear design (Lewis bending, Buckingham-type wear)
+    4  gear mesh forces
+    5  shaft reactions and bending moments
+    6  ASME code diameters and torsional rigidity
+    7  fatigue (DE-Goodman) and yield checks
+    8  deflection and slope
+    9  torsional twist
+    10 first critical speed (Rayleigh)
+    11 rolling bearings (life, static safety, rear-bearing position study)
+    12 needle bearings for the free gears
+    13 keys (doc table)
+
+Part B covers the follow-up checks done after the doc:
+    14 gear keys G3 and G6 to standard lengths (Form A correction)
+    15 dog-clutch sleeves (preliminary sizing)
+    16 bearing change study (using the input's 6205 on the other shafts)
+
+Wherever the doc gives a value, it is printed next to the computed one as
+"doc:"; values worked out after the doc are shown as "chat:". Each gets
+"ok" or "<-- differs", and a summary is printed at the end.
+
+Units: N, mm, MPa (= N/mm^2); torques are N*mm internally and printed in
+N*m; speeds in rpm. Only the Python standard library is used.
+
+
+  Input torque from 5 kW at 2800 rpm                       17.05 N*m      doc:        17.05  ok
+
+============================================================================================
+1. DESIGN BASIS - overall ratios and output points
+============================================================================================
+  Required low ratio 2800/163                              17.18          doc:        17.18  ok
+  Low ratio needed for 277.27 N*m (eta 0.95)               17.12          doc:        17.12  ok
+  Required high ratio 2800/1407                             1.99          doc:         1.99  ok
+  Low gear ratio (71/17)^2                                 17.44          doc:        17.44  ok
+  High gear ratio 1 x 2                                     2.00          doc:         2.00  ok
+  Low gear output speed                                    160.5 rpm      doc:        160.5  ok
+  Low gear output torque (eta 0.95)                        282.6 N*m      doc:        282.6  ok
+     vs slide table: speed -1.5 %, torque +1.9 %
+  High gear output speed                                 1,400.0 rpm      doc:      1,400.0  ok
+  High gear output torque (eta 0.95)                        32.4 N*m      doc:         32.4  ok
+     vs slide table: speed -0.5 %, torque +0.4 %
+  Wheel radius implied by the slide table                  229.5 mm       doc:        229.5  ok
+  Top speed at 1407 rpm, direct drive                        122 km/h     doc:          121  ok
+
+-- Centre distances (all pairs must mesh at 132 mm)
+  Low 1 G1-G2                                              132.0 mm       doc:        132.0  ok
+  Low 2 G8-G7                                              132.0 mm       doc:        132.0  ok
+  High 1 G3-G4                                             132.0 mm       doc:        132.0  ok
+  High 2 G6-G5                                             132.0 mm       doc:        132.0  ok
+  Tip radius of the 71T m3 gears                           109.5 mm       doc:        109.5  ok
+  Tip-to-tip height (109.5 + 132 + 109.5)                    351 mm       doc:          351  ok
+     plus running clearance -> about 370 mm internal height
+
+============================================================================================
+2. SHAFT SPEEDS AND TORQUES
+============================================================================================
+  low gear: input speed                                  2,800.0 rpm      doc:      2,800.0  ok
+  low gear: input torque                                   17.05 N*m      doc:        17.05  ok
+  low gear: counter speed                                  670.4 rpm      doc:        670.4  ok
+  low gear: counter torque                                 71.22 N*m      doc:        71.20  ok
+  low gear: output speed                                   160.5 rpm      doc:        160.5  ok
+  low gear: output torque                                 297.44 N*m      doc:       297.40  ok
+  high gear: input speed                                 2,800.0 rpm      doc:      2,800.0  ok
+  high gear: input torque                                  17.05 N*m      doc:        17.05  ok
+  high gear: counter speed                               2,800.0 rpm      doc:      2,800.0  ok
+  high gear: counter torque                                17.05 N*m      doc:        17.05  ok
+  high gear: output speed                                1,400.0 rpm      doc:      1,400.0  ok
+  high gear: output torque                                 34.10 N*m      doc:        34.10  ok
+
+-- Free-gear speeds and slip on their needle bearings
+  gear  shaft        low: gear / shaft / slip (rpm)     high: gear / shaft / slip (rpm)
+  G4    counter       2,800.0     670.4       2,130     2,800.0   2,800.0      locked
+  G2    counter         670.4     670.4      locked       670.4   2,800.0       2,130
+  G5    output          335.2     160.5         175     1,400.0   1,400.0      locked
+  G7    output          160.5     160.5      locked       670.4   1,400.0         730
+  Largest idle slip                                        2,130 rpm      doc:        2,130  ok
+     If both free gears on one shaft were keyed, that shaft would have to turn
+     at two speeds at once (e.g. countershaft at 2800 and 670 rpm) -> jam.
+
+============================================================================================
+3. GEAR DESIGN - Lewis bending and Buckingham-type wear (Bhandari)
+============================================================================================
+  Peff = Cs*Pt/Cv, Cv = 6/(6+v); Sb = m*b*sigma_b*Y, Y = 0.484 - 2.87/z;
+  Sw = b*Q*dp*K, Q = 2zg/(zg+zp), K = 0.16*(BHN/100)^2
+  Load-stress factor K (450 BHN)                            3.24 MPa      doc:         3.24  ok
+
+-- Low 1: G1-G2  17/71, m3, b 24 mm  (low gear)
+  Tangential force Pt = 2T/d                                 669 N        doc:          669  ok
+  Pitch-line velocity v                                     7.48 m/s      doc:         7.48  ok
+  Velocity factor Cv                                       0.445        
+  Effective load Peff                                      1,878 N      
+  Lewis form factor Y (pinion)                            0.3152        
+  Beam strength Sb                                         4,539 N      
+  Wear strength Sw                                         6,399 N      
+  Bending FoS = Sb/Peff                                     2.42          doc:         2.42  ok
+  Wear FoS = Sw/Peff                                        3.41          doc:         3.41  ok
+
+-- Low 2: G8-G7  17/71, m3, b 36 mm  (low gear)
+  Tangential force Pt = 2T/d                               2,793 N        doc:        2,793  ok
+  Pitch-line velocity v                                     1.79 m/s      doc:         1.79  ok
+  Velocity factor Cv                                       0.770        
+  Effective load Peff                                      4,533 N      
+  Lewis form factor Y (pinion)                            0.3152        
+  Beam strength Sb                                         6,808 N      
+  Wear strength Sw                                         9,599 N      
+  Bending FoS = Sb/Peff                                     1.50          doc:         1.50  ok
+  Wear FoS = Sw/Peff                                        2.12          doc:         2.12  ok
+
+-- High 1: G3-G4  66/66, m2, b 20 mm  (high gear)
+  Tangential force Pt = 2T/d                                 258 N        doc:          258  ok
+  Pitch-line velocity v                                    19.35 m/s      doc:        19.35  ok
+  Velocity factor Cv                                       0.237        
+  Effective load Peff                                      1,365 N      
+  Lewis form factor Y (pinion)                            0.4405        
+  Beam strength Sb                                         3,524 N      
+  Wear strength Sw                                         8,554 N      
+  Bending FoS = Sb/Peff                                     2.58          doc:         2.58  ok
+  Wear FoS = Sw/Peff                                        6.27          doc:         6.27  ok
+
+-- High 2: G6-G5  44/88, m2, b 20 mm  (high gear)
+  Tangential force Pt = 2T/d                                 388 N        doc:          388  ok
+  Pitch-line velocity v                                    12.90 m/s      doc:        12.90  ok
+  Velocity factor Cv                                       0.317        
+  Effective load Peff                                      1,526 N      
+  Lewis form factor Y (pinion)                            0.4188        
+  Beam strength Sb                                         3,350 N      
+  Wear strength Sw                                         7,603 N      
+  Bending FoS = Sb/Peff                                     2.20          doc:         2.20  ok
+  Wear FoS = Sw/Peff                                        4.98          doc:         4.98  ok
+
+-- Hardness needed by the limiting pair (Low 2) for wear FoS 1.5
+  Minimum hardness                                           379 BHN      doc:          380  ok
+  Wear FoS if left normalised (~200 BHN)                    0.42          doc:         0.42  ok
+
+============================================================================================
+4. GEAR MESH FORCES  Ft = 2T/d,  Fr = Ft*tan(20 deg)
+============================================================================================
+  Low 1 Ft                                                   669 N        doc:          669  ok
+  Low 1 Fr                                                   243 N        doc:          243  ok
+  Low 1 resultant                                            712 N      
+  Low 2 Ft                                                 2,793 N        doc:        2,793  ok
+  Low 2 Fr                                                 1,017 N        doc:        1,016  ok
+  Low 2 resultant                                          2,972 N      
+  High 1 Ft                                                  258 N        doc:          258  ok
+  High 1 Fr                                                   94 N        doc:           94  ok
+  High 1 resultant                                           275 N      
+  High 2 Ft                                                  388 N        doc:          388  ok
+  High 2 Fr                                                  141 N        doc:          141  ok
+  High 2 resultant                                           412 N      
+     Directions: radial forces push the meshing shafts apart (plane V);
+     tangential forces act in plane H; on the countershaft the driven gear
+     and the driving pinion get opposite tangential forces.
+
+============================================================================================
+5. SHAFT REACTIONS AND BENDING MOMENTS  (simply supported, planes V and H)
+============================================================================================
+
+-- input shaft, low gear (span 135 mm)
+  A1 V                                                        59 N        doc:           60  ok
+  A1 H                                                       163 N        doc:          164  ok
+  A1 resultant                                               174 N        doc:          174  ok
+  A2 V                                                       184 N        doc:          184  ok
+  A2 H                                                       505 N        doc:          505  ok
+  A2 resultant                                               538 N        doc:          538  ok
+  Moment at G1: V                                            6.1 N*m      doc:          6.1  ok
+  Moment at G1: H                                           16.7 N*m      doc:         16.7  ok
+  Moment at G1: resultant M                                 17.7 N*m      doc:         17.7  ok
+
+-- input shaft, high gear (span 135 mm)
+  A1 V                                                        73 N        doc:           73  ok
+  A1 H                                                       201 N        doc:          201  ok
+  A1 resultant                                               214 N        doc:          214  ok
+  A2 V                                                        21 N        doc:           21  ok
+  A2 H                                                        57 N        doc:           57  ok
+  A2 resultant                                                61 N        doc:           61  ok
+  Moment at G3: V                                            2.2 N*m      doc:          2.2  ok
+  Moment at G3: H                                            6.0 N*m      doc:          6.0  ok
+  Moment at G3: resultant M                                  6.4 N*m      doc:          6.4  ok
+
+-- counter shaft, low gear (span 298 mm)
+  B1 V                                                       279 N        doc:          280  ok
+  B1 H                                                       112 N        doc:          112  ok
+  B1 resultant                                               301 N        doc:          301  ok
+  B2 V                                                       980 N        doc:          980  ok
+  B2 H                                                     2,236 N        doc:        2,236  ok
+  B2 resultant                                             2,441 N        doc:        2,442  ok
+  Moment at G2: V                                           28.5 N*m      doc:         28.5  ok
+  Moment at G2: H                                           11.4 N*m      doc:         11.4  ok
+  Moment at G2: resultant M                                 30.7 N*m      doc:         30.7  ok
+  Moment at G8: V                                           34.3 N*m      doc:         34.3  ok
+  Moment at G8: H                                           78.3 N*m      doc:         78.3  ok
+  Moment at G8: resultant M                                 85.5 N*m      doc:         85.5  ok
+
+-- counter shaft, high gear (span 298 mm)
+  B1 V                                                       138 N        doc:          138  ok
+  B1 H                                                        85 N        doc:           85  ok
+  B1 resultant                                               162 N        doc:          162  ok
+  B2 V                                                        97 N        doc:           97  ok
+  B2 H                                                       215 N        doc:          215  ok
+  B2 resultant                                               236 N        doc:          236  ok
+  Moment at G4: V                                            4.1 N*m      doc:          4.1  ok
+  Moment at G4: H                                            2.6 N*m      doc:          2.6  ok
+  Moment at G4: resultant M                                  4.9 N*m      doc:          4.9  ok
+  Moment at G6: V                                           11.0 N*m      doc:         11.0  ok
+  Moment at G6: H                                           24.2 N*m      doc:         24.2  ok
+  Moment at G6: resultant M                                 26.6 N*m      doc:         26.6  ok
+
+-- output shaft, low gear (span 141 mm)
+  C1 V                                                       252 N        doc:          252  ok
+  C1 H                                                       693 N        doc:          693  ok
+  C1 resultant                                               738 N        doc:          738  ok
+  C2 V                                                       764 N        doc:          764  ok
+  C2 H                                                     2,100 N        doc:        2,100  ok
+  C2 resultant                                             2,234 N        doc:        2,234  ok
+  Moment at G7: V                                           26.7 N*m      doc:         26.7  ok
+  Moment at G7: H                                           73.5 N*m      doc:         73.5  ok
+  Moment at G7: resultant M                                 78.2 N*m      doc:         78.2  ok
+
+-- output shaft, high gear (span 141 mm)
+  C1 V                                                       113 N        doc:          113  ok
+  C1 H                                                       311 N        doc:          311  ok
+  C1 resultant                                               331 N        doc:          331  ok
+  C2 V                                                        28 N        doc:           28  ok
+  C2 H                                                        77 N        doc:           77  ok
+  C2 resultant                                                82 N        doc:           82  ok
+  Moment at G5: V                                            3.2 N*m      doc:          3.2  ok
+  Moment at G5: H                                            8.7 N*m      doc:          8.7  ok
+  Moment at G5: resultant M                                  9.3 N*m      doc:          9.3  ok
+
+============================================================================================
+6. ASME CODE DIAMETERS AND TORSIONAL RIGIDITY
+============================================================================================
+  Allowable shear stress (with keyway)                     78.75 MPa      doc:        78.75  ok
+  Input at G1 (low) - min d                                 14.1 mm       doc:         14.1  ok
+  Input coupling end (torque only) - min d                  11.8 mm       doc:         11.8  ok
+  Countershaft at G8 (low) - min d                          23.5 mm       doc:         23.5  ok
+  Output at G7 (low) - min d                                31.3 mm       doc:         31.3  ok
+  Output coupling end (torque only) - min d                 30.7 mm       doc:         30.7  ok
+  Shear stress for 1 deg twist in 20 d                      34.6 MPa      doc:         34.6  ok
+  Output: min d for torsional rigidity                      35.2 mm       doc:         35.2  ok
+     -> coupling end d38, bearing seats d40, gear zone d45 (doc)
+
+============================================================================================
+7. FATIGUE (DE-Goodman) AND YIELD AT THE CRITICAL SECTIONS
+============================================================================================
+  1/n = 16/(pi d^3) [2 Kf Ma/Se + sqrt(3) Kfs Tm/Sut],  n_y = Syt/sqrt(sa^2 + 3 tm^2)
+  Se = ka kb kc kd ke (0.5 Sut), ka = 4.51 Sut^-0.265, kb = 1.24 d^-0.107, ke = 0.897
+  Surface factor ka (machined)                             0.828          doc:        0.828  ok
+
+  section                            d   M N*m   T N*m      Kf/Kfs      Se    sa/tm MPa
+  Input G1 pinion (low)             30    17.7   17.05   1.77/2.46   192.0   11.8/7.9  
+  Input G3 seat (high)              30     6.4   17.05   1.77/2.46   192.0    4.3/7.9  
+  Input coupling keyway             20     0.0   17.05   1.71/2.38   200.5    0.0/25.8 
+  Counter G8 pinion (low)           38    85.5   71.22   1.80/2.51   187.2   28.5/16.6 
+  Counter sleeve 1 spline (low)     38    20.2   71.22   1.80/2.51   187.2    6.7/16.6 
+  Counter G6 seat (high)            38    26.6   17.05   1.80/2.51   187.2    8.9/4.0  
+  Counter B2 shoulder (low)         30    23.2    0.00   1.73/1.47   192.0   15.1/0.0  
+  Output G7 seat (low)              45    78.2  297.44   1.82/2.54   183.8   15.9/42.2 
+  Output sleeve 2 spline (low)      45    46.5  297.44   1.82/2.54   183.8    9.4/42.2 
+  Output C2 shoulder (low)          40    21.2  297.44   1.73/1.47   186.2    5.8/34.7 
+  Output coupling keyway            38     0.0  297.44   1.80/2.51   187.2    0.0/69.2 
+  Input G1 pinion (low): Se                                192.0 MPa      doc:        192.0  ok
+  Input G1 pinion (low): n fatigue                          11.8          doc:         11.8  ok
+  Input G1 pinion (low): n yield                            19.3          doc:         19.3  ok
+  Input G3 seat (high): Se                                 192.0 MPa      doc:        192.0  ok
+  Input G3 seat (high): n fatigue                           22.2          doc:         22.1  ok
+  Input G3 seat (high): n yield                             24.4          doc:         24.3  ok
+  Input coupling keyway: Se                                200.5 MPa      doc:        200.5  ok
+  Input coupling keyway: n fatigue                          13.4          doc:         13.4  ok
+  Input coupling keyway: n yield                             7.8          doc:          7.8  ok
+  Counter G8 pinion (low): Se                              187.2 MPa      doc:        187.2  ok
+  Counter G8 pinion (low): n fatigue                         5.0          doc:          5.0  ok
+  Counter G8 pinion (low): n yield                           8.7          doc:          8.7  ok
+  Counter sleeve 1 spline (low): Se                        187.2 MPa      doc:        187.2  ok
+  Counter sleeve 1 spline (low): n fatigue                  11.9          doc:         11.9  ok
+  Counter sleeve 1 spline (low): n yield                    11.9          doc:         11.9  ok
+  Counter G6 seat (high): Se                               187.2 MPa      doc:        187.2  ok
+  Counter G6 seat (high): n fatigue                         17.0          doc:         17.0  ok
+  Counter G6 seat (high): n yield                           31.2          doc:         31.2  ok
+  Counter B2 shoulder (low): Se                            192.0 MPa      doc:        192.0  ok
+  Counter B2 shoulder (low): n fatigue                      12.7          doc:         12.7  ok
+  Counter B2 shoulder (low): n yield                        23.2          doc:         23.2  ok
+  Output G7 seat (low): Se                                 183.8 MPa      doc:        183.8  ok
+  Output G7 seat (low): n fatigue                            4.8          doc:          4.8  ok
+  Output G7 seat (low): n yield                              4.7          doc:          4.7  ok
+  Output sleeve 2 spline (low): Se                         183.8 MPa      doc:        183.8  ok
+  Output sleeve 2 spline (low): n fatigue                    5.8          doc:          5.8  ok
+  Output sleeve 2 spline (low): n yield                      4.8          doc:          4.8  ok
+  Output C2 shoulder (low): Se                             186.2 MPa      doc:        186.2  ok
+  Output C2 shoulder (low): n fatigue                        7.6          doc:          7.6  ok
+  Output C2 shoulder (low): n yield                          5.8          doc:          5.8  ok
+  Output coupling keyway: Se                               187.2 MPa      doc:        187.2  ok
+  Output coupling keyway: n fatigue                          5.0          doc:          5.0  ok
+  Output coupling keyway: n yield                            2.9          doc:          2.9  ok
+  Lowest fatigue FoS                                         4.8          doc:          4.8  ok
+  Lowest yield FoS                                           2.9          doc:          2.9  ok
+
+============================================================================================
+8. DEFLECTION AND SLOPE  (EI y'' = M integrated along the stepped shaft)
+============================================================================================
+     gear values are for the gears carrying load in that gear, as in the doc;
+     idle gears (meshing with a free gear, no tooth load) are listed separately
+  limits: gear deflection 0.13 mm, gear slope 0.0005 rad, bearing slope 0.001 rad
+
+-- input shaft
+  Max gear deflection (G1, low)                            0.002 mm       doc:        0.002  ok
+  Max gear slope (G1, low)                               0.00005 rad      doc:      0.00005  ok
+  Max bearing slope (A2, low)                            0.00009 rad      doc:      0.00009  ok
+  Largest deflection at an idle gear (G3, low)             0.002 mm     
+     all within limits
+
+-- counter shaft
+  Max gear deflection (G2, low)                            0.014 mm       doc:        0.014  ok
+  Max gear slope (G8, low)                               0.00024 rad      doc:      0.00024  ok
+  Max bearing slope (B2, low)                            0.00031 rad      doc:      0.00031  ok
+  Largest deflection at an idle gear (G6, low)             0.019 mm     
+     all within limits
+
+-- output shaft
+  Max gear deflection (G7, low)                            0.002 mm       doc:        0.002  ok
+  Max gear slope (G7, low)                               0.00004 rad      doc:      0.00004  ok
+  Max bearing slope (C2, low)                            0.00008 rad      doc:      0.00008  ok
+  Largest deflection at an idle gear (G5, low)             0.001 mm     
+     all within limits
+
+============================================================================================
+9. TORSIONAL TWIST (low gear)  theta = sum T L_i/(G J_i)
+============================================================================================
+  input: twist over loaded length x -60..102                0.06 deg      doc:         0.06  ok
+  input: max shear stress from torque (d20)                 10.9 MPa      doc:         10.9  ok
+  counter: twist over loaded length x 67..263               0.05 deg      doc:         0.05  ok
+  counter: max shear stress from torque (d38)                6.6 MPa      doc:          6.6  ok
+  output: twist over loaded length x 220..400               0.15 deg      doc:         0.15  ok
+  output: max shear stress from torque (d38)                27.6 MPa      doc:         27.6  ok
+     limit 34.6 MPa (1 deg per 20 d)
+
+============================================================================================
+10. FIRST CRITICAL SPEED (Rayleigh)  w = sqrt(g sum m y / sum m y^2)
+============================================================================================
+     solid-disc gear masses (pitch diameter x face width) plus shaft mass
+  Mass of 71T m3 gear, b 36 (solid disc)                    10.1 kg       doc:         10.1  ok
+  input: first critical speed                             95,765 rpm      doc:       96,000  ok
+     ratio to max running speed 34.2 x 2800 rpm (needs >= 2)
+  counter: first critical speed                           21,317 rpm      doc:       21,000  ok
+     ratio to max running speed 7.6 x 2800 rpm (needs >= 2)
+  output: first critical speed                            87,925 rpm      doc:       88,000  ok
+     ratio to max running speed 62.8 x 1400 rpm (needs >= 2)
+     (doc values are rounded 'about' figures, so a 10 % band is used here)
+
+============================================================================================
+11. ROLLING BEARINGS  L10 = (C/P)^3 x 1e6 rev, L10h = L10/(60 n), P = ka Fr
+============================================================================================
+
+-- A1  input shaft at x = 0, SKF 6205  (25x52x15, C 14.8 kN, C0 7.8 kN)
+  low: Fr                                                    174 N        doc:          174  ok
+  low: L10h at 2,800.0 rpm                             2,121,385 h        doc:    2,120,000  ok
+  high: Fr                                                   214 N        doc:          214  ok
+  high: L10h at 2,800.0 rpm                            1,141,839 h        doc:    1,140,000  ok
+  min static safety s0 = C0/(ka Fr)                         30.4          doc:         30.4  ok
+
+-- A2  input shaft at x = 135, SKF 6205  (25x52x15, C 14.8 kN, C0 7.8 kN)
+  low: Fr                                                    538 N        doc:          538  ok
+  low: L10h at 2,800.0 rpm                                71,839 h        doc:       71,800  ok
+  high: Fr                                                    61 N        doc:           61  ok
+  high: L10h at 2,800.0 rpm                           48,956,331 h        doc:   49,000,000  ok
+  min static safety s0 = C0/(ka Fr)                         12.1          doc:         12.1  ok
+
+-- B1  counter shaft at x = 0, SKF 6206  (30x62x16, C 20.3 kN, C0 11.2 kN)
+  low: Fr                                                    301 N        doc:          301  ok
+  low: L10h at 670.4 rpm                               4,412,702 h        doc:    4,410,000  ok
+  high: Fr                                                   162 N        doc:          162  ok
+  high: L10h at 2,800.0 rpm                            6,735,542 h        doc:    6,740,000  ok
+  min static safety s0 = C0/(ka Fr)                         31.0          doc:         31.0  ok
+
+-- B2  counter shaft at x = 298, SKF 6306  (30x72x19, C 29.6 kN, C0 16.0 kN)
+  low: Fr                                                  2,441 N        doc:        2,442  ok
+  low: L10h at 670.4 rpm                                  25,637 h        doc:       25,600  ok
+  high: Fr                                                   236 N        doc:          236  ok
+  high: L10h at 2,800.0 rpm                            6,839,469 h        doc:    6,840,000  ok
+  min static safety s0 = C0/(ka Fr)                          5.5          doc:          5.5  ok
+
+-- C1  output shaft at x = 157, SKF 6208  (40x80x18, C 32.5 kN, C0 19.0 kN)
+  low: Fr                                                    738 N        doc:          738  ok
+  low: L10h at 160.5 rpm                               5,136,517 h        doc:    5,140,000  ok
+  high: Fr                                                   331 N        doc:          331  ok
+  high: L10h at 1,400.0 rpm                            6,549,596 h        doc:    6,550,000  ok
+  min static safety s0 = C0/(ka Fr)                         21.5          doc:         21.5  ok
+
+-- C2  output shaft at x = 298, SKF 6208  (40x80x18, C 32.5 kN, C0 19.0 kN)
+  low: Fr                                                  2,234 N        doc:        2,234  ok
+  low: L10h at 160.5 rpm                                 184,908 h        doc:      184,900  ok
+  high: Fr                                                    82 N        doc:           82  ok
+  high: L10h at 1,400.0 rpm                          430,502,538 h        doc:  430,000,000  ok
+  min static safety s0 = C0/(ka Fr)                          7.1          doc:          7.1  ok
+
+-- Worked example: B2 (governing bearing), low gear
+  Equivalent load P = 1.2 x Fr                             2,930 N        doc:        2,930  ok
+  Required C for 10 000 h at 670.4 rpm                      21.6 kN       doc:         21.6  ok
+     6306 has 29.6 kN -> ok;  6206 has 20.3 kN -> falls short
+
+-- Rear-bearing position study: B2 and C2 at x = 310 vs 298
+  Rear bearings at 310: countershaft M at G8               110.3 N*m      doc:        110.3  ok
+  Rear bearings at 310: countershaft slope at G8            0.31 mrad     doc:         0.31  ok
+  Rear bearings at 310: output M at G7                      96.8 N*m      doc:         96.8  ok
+  Rear bearings at 310: B2 load                            2,347 N        doc:        2,347  ok
+  Rear bearings at 310: B2 (6306) life                    28,861 h        doc:       28,900  ok
+  Rear bearings at 298 (selected): countershaft M at G8          85.5 N*m      doc:         85.5  ok
+  Rear bearings at 298 (selected): countershaft slope at G8          0.24 mrad     doc:         0.24  ok
+  Rear bearings at 298 (selected): output M at G7           78.2 N*m      doc:         78.2  ok
+  Rear bearings at 298 (selected): B2 load                 2,441 N        doc:        2,442  ok
+  Rear bearings at 298 (selected): B2 (6306) life         25,637 h        doc:       25,600  ok
+
+============================================================================================
+12. NEEDLE BEARINGS UNDER THE FREE GEARS  (static: C0 >= 2 F at engaged mesh load)
+============================================================================================
+  G7: engaged mesh load                                    2,972 N        doc:        2,972  ok
+  G7: required needle-bearing C0                            5.94 kN     
+  G2: engaged mesh load                                      712 N        doc:          711  ok
+  G2: required needle-bearing C0                            1.42 kN     
+  G5: engaged mesh load                                      412 N        doc:          413  ok
+  G5: required needle-bearing C0                            0.82 kN     
+  G4: engaged mesh load                                      275 N        doc:          275  ok
+  G4: required needle-bearing C0                            0.55 kN     
+     idle slip speeds are 175 to 2,130 rpm (section 2), well within needle-cage limits
+
+============================================================================================
+13. KEYS - doc table  (IS 2048 / DIN 6885, C45, Td = 1.5 T)
+============================================================================================
+  Key allowable shear stress                                  70 MPa      doc:           70  ok
+  Key allowable crushing stress                              140 MPa      doc:          140  ok
+  Input coupling d20, 6x6: l shear                           6.1 mm       doc:          6.1  ok
+  Input coupling d20, 6x6: l crush                           6.1 mm       doc:          6.1  ok
+     doc key length 20 mm
+  Input G3 (66T) d30, 8x7: l shear                           3.0 mm       doc:          3.0  ok
+  Input G3 (66T) d30, 8x7: l crush                           3.5 mm       doc:          3.5  ok
+     doc key length 16 mm
+  Countershaft G6 (44T) d38, 10x8: l shear                   1.9 mm       doc:          1.9  ok
+  Countershaft G6 (44T) d38, 10x8: l crush                   2.4 mm       doc:          2.4  ok
+     doc key length 16 mm
+  Output coupling d38, 10x8: l shear                        33.5 mm       doc:         33.5  ok
+  Output coupling d38, 10x8: l crush                        41.9 mm       doc:         41.9  ok
+     doc key length 45 mm
+
+============================================================================================
+14. GEAR KEYS G3 AND G6 - full design to standard lengths (follow-up)
+============================================================================================
+     Form A keys (round ends, end-milled keyseat): only l - b carries load.
+
+-- G3 (66T, input): shaft d30, key 8 x 7, T = 17.05 N*m, Td = 25.58 N*m
+  strength length + b (Form A)                              11.5 mm     
+  shortest standard length for this section                   18 mm     
+  chosen key length                                           18 mm     
+  shear stress on l - b                                     21.3 MPa    
+  crushing stress on l - b                                  48.7 MPa    
+     ok (limits 70 / 140 MPa)
+     keyseat depth t1 = 4.0, hub depth t2 = 3.3 -> shaft dimension d - t1 = 26.0, hub dimension d + t2 = 33.3 mm
+     hub length 20 mm -> fits
+  Moore factor e = 1 - 0.2 b/d - 1.1 t1/d                  0.800        
+
+-- G6 (44T, countershaft): shaft d38, key 10 x 8, T = 17.05 N*m, Td = 25.58 N*m
+  strength length + b (Form A)                              12.4 mm     
+  shortest standard length for this section                   22 mm     
+  chosen key length                                           22 mm     
+  shear stress on l - b                                     11.2 MPa    
+  crushing stress on l - b                                  28.0 MPa    
+     ok (limits 70 / 140 MPa)
+     keyseat depth t1 = 5.0, hub depth t2 = 3.3 -> shaft dimension d - t1 = 33.0, hub dimension d + t2 = 41.3 mm
+     hub length 20 mm -> too short, make the hub at least 25 mm
+  Moore factor e = 1 - 0.2 b/d - 1.1 t1/d                  0.803        
+  G3 key length                                               18 mm       chat:           18  ok
+  G6 key length                                               22 mm       chat:           22  ok
+
+-- Rim left under the hub keyway  (needs >= 1.2 x whole depth 2.25 m)
+  G3 (66T m2) on d30: rim under keyway                     45.20 mm     
+     need 5.4 mm -> ok
+  G6 (44T m2) on d38: rim under keyway                     19.20 mm     
+     need 5.4 mm -> ok
+  G1 (17T m3) on d30: rim under keyway                      3.45 mm     
+     need 8.1 mm -> cannot be keyed (cut integral)
+  G8 (17T m3) on d38: rim under keyway                     -0.55 mm     
+     need 8.1 mm -> cannot be keyed (cut integral)
+  G3 rim                                                    45.2 mm       chat:         45.2  ok
+  G6 rim                                                    19.2 mm       chat:         19.2  ok
+
+-- Output coupling key with Form A ends
+  effective length of the doc's 45 mm Form A key              35 mm     
+  crushing length needed                                    41.9 mm       doc:         41.9  ok
+  Form A key length needed                                    56 mm       chat:           56  ok
+     -> use a 56 mm Form A key (coupling hub >= 56 mm), or keep 45 mm with a Form B key
+
+============================================================================================
+15. DOG-CLUTCH SLEEVES - preliminary sizing (follow-up; geometry assumed)
+============================================================================================
+  Sleeve 1 torque (low gear)                                71.2 N*m      doc:         71.2  ok
+  Sleeve 1 design torque (x 1.5)                             107 N*m      chat:          107  ok
+  Sleeve 2 torque (low gear)                               297.4 N*m      doc:        297.4  ok
+  Sleeve 2 design torque (x 1.5)                             446 N*m      chat:          446  ok
+     assumed: 6 dogs at r_m 32.0 mm, 4 sharing load, engagement 6.0 mm,
+     radial depth 10.0 mm, circumferential thickness 14.0 mm, dog height 8.0 mm
+
+-- Sleeve 2
+  force per dog                                             3.49 kN       chat:         3.50  ok
+  crushing on the dog face                                    58 MPa      chat:           58  ok
+  root shear                                                24.9 MPa    
+  root bending (load at dog tip)                            85.4 MPa    
+     ok even against C45 key allowables (140 / 70 MPa); use case-hardened 20MnCr5 for impact
+
+-- Sleeve 1
+  force per dog                                             0.83 kN     
+  crushing on the dog face                                    14 MPa    
+  root shear                                                 6.0 MPa    
+  root bending (load at dog tip)                            20.4 MPa    
+     ok even against C45 key allowables (140 / 70 MPa); use case-hardened 20MnCr5 for impact
+  Clearance per side (50 mm gap, 30 mm sleeve)                10 mm       doc:           10  ok
+     10 mm per side with +/- 8 mm rail travel gives 6-8 mm of dog engagement
+
+============================================================================================
+16. BEARING CHANGE STUDY - using the input's 6205 on the other shafts (follow-up)
+============================================================================================
+
+-- Life with a 6205 at each position (low gear governs)
+  B1 low   Fr    301 N at   670.4 rpm -> L10h     1,710,022 h ok
+  B1 high  Fr    162 N at 2,800.0 rpm -> L10h     2,610,175 h ok
+  B2 low   Fr  2,441 N at   670.4 rpm -> L10h         3,205 h BELOW 10 000 h
+  B2 high  Fr    236 N at 2,800.0 rpm -> L10h       854,934 h ok
+  C1 low   Fr    738 N at   160.5 rpm -> L10h       485,069 h ok
+  C1 high  Fr    331 N at 1,400.0 rpm -> L10h       618,514 h ok
+  C2 low   Fr  2,234 N at   160.5 rpm -> L10h        17,462 h ok
+  C2 high  Fr     82 N at 1,400.0 rpm -> L10h    40,654,702 h ok
+  B2 with a single 6205, continuous low gear               3,205 h        chat:        3,200  ok
+  C2 with a 6205 (bearing itself)                         17,462 h        chat:       17,500  ok
+
+-- B2 options
+  single 6205: max share of time in low gear                  32 %        chat:           30  ok
+     (Miner's rule: 1/L = f/L_low + (1-f)/L_high >= 1/10 000 h)
+  matched pair of 6205: C = 2^0.7 x 14.8 kN                 24.0 kN       chat:         24.0  ok
+  matched pair of 6205: life, continuous low              13,739 h        chat:       13,700  ok
+  6305 (25 x 62 x 17): life, continuous low               12,666 h        chat:       12,700  ok
+
+-- New d25 seats (B1, B2, C1): bending at the shoulders, 7.5 mm from the bearing centre
+  B1 d25 shoulder: M                                         2.3 N*m    
+  B1 d25 shoulder: n fatigue                                77.0        
+  B2 d25 shoulder: M                                        18.3 N*m    
+  B2 d25 shoulder: n fatigue                                 9.5        
+  C1 d25 shoulder: M                                         5.5 N*m    
+  C1 d25 shoulder: n fatigue                                31.4        
+     no torque passes B1, B2 or C1, so d25 seats are strong enough
+
+-- Why C2 cannot take a 6205: the full output torque passes through its seat
+  shear stress at a d25 seat                                  97 MPa      chat:           97  ok
+  ASME min d at the seat (no keyway, torque only)           27.9 mm       chat:         27.9  ok
+  torsional-rigidity min d                                  35.2 mm       doc:         35.2  ok
+     assembly: C2 slides on over the d38 coupling end, a 25 mm bore cannot pass it
+  6207 at C2: shear stress at d35                           35.3 MPa      chat:         35.3  ok
+  6207 at C2: extra twist over the 20 mm seat               0.03 deg      chat:         0.03  ok
+  6207 at C2: life, continuous low                       106,022 h        chat:      106,000  ok
+     Result: 6205 at A1, A2, B1, B2 (with duty-cycle case or matched pair) and C1; 6207 (or 6208) at C2.
+     Check C and C0 values against your supplier's catalogue.
+
+============================================================================================
+SUMMARY - comparison with the doc and with the follow-up (chat) values
+============================================================================================
+  values that match: 262
+  every compared value matches

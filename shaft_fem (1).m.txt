@@ -1,0 +1,295 @@
+function shaft_fem()
+%SHAFT_FEM  1-D finite element analysis (deflection) of the three shafts of
+%the two-speed e-cart transmission: input shaft, countershaft, output shaft.
+%
+%  Model
+%   - Each shaft is a stepped Euler-Bernoulli beam on two bearings
+%     (simple supports: deflection = 0, slope free).
+%   - The shaft is discretised into 2-node beam elements with 2 DOF per
+%     node (deflection v, slope theta) and cubic Hermite shape functions.
+%   - Element stiffness  k = int B' EI B dx  is evaluated by Gauss
+%     quadrature (2 points, exact for this element). Distributed gear
+%     loads (optional) use consistent nodal loads, also by Gauss quadrature.
+%   - Gear mesh forces act in two planes: V (radial forces Fr) and
+%     H (tangential forces Ft). Each plane is solved separately and the
+%     deflections are combined: v = sqrt(vV^2 + vH^2).
+%   - Output: deflection at every gear and the largest deflection, for low
+%     and high gear, compared with the hand calculation (doc geometry).
+%
+%  Units: N, mm, MPa (N/mm^2), N*mm.
+%  Run:   >> shaft_fem          (MATLAB or GNU Octave)
+
+clc; close all;
+
+%% ============================== SETTINGS ==============================
+h_max      = 2;       % largest element length (mm)
+geometry   = 'doc';   % 'doc'     = shaft profiles of the design doc
+                      % 'updated' = 6205 bearing change (6207 at C2, coupling end d35)
+distribute = false;   % true = spread each gear force over its face width
+ngp        = 2;       % Gauss points for the beam stiffness (2 is exact)
+make_plots = true;
+
+%% ============================== MATERIAL ==============================
+E = 207e3;            % MPa, C45
+
+%% ===================== LOADS FROM THE DESIGN CALCS ====================
+P_motor = 5000;  n_in = 2800;                % 5 kW at 2800 rpm
+T_in = P_motor/(2*pi*n_in/60)*1000;          % 17 052 N*mm (17.05 N*m)
+T_cl = T_in*71/17;                           % countershaft torque, low gear (71.2 N*m)
+T_ch = T_in*66/66;                           % countershaft torque, high gear (17.05 N*m)
+tphi = tan(20*pi/180);                       % 20 deg pressure angle
+
+% Mesh forces: Ft = 2T/d of the driving gear, Fr = Ft tan(20)
+Ft_L1 = 2*T_in/51;   Fr_L1 = Ft_L1*tphi;     % Low 1:  G1-G2, 17/71, m3  (669 / 243 N)
+Ft_L2 = 2*T_cl/51;   Fr_L2 = Ft_L2*tphi;     % Low 2:  G8-G7, 17/71, m3  (2793 / 1016 N)
+Ft_H1 = 2*T_in/132;  Fr_H1 = Ft_H1*tphi;     % High 1: G3-G4, 66/66, m2  (258 / 94 N)
+Ft_H2 = 2*T_ch/88;   Fr_H2 = Ft_H2*tphi;     % High 2: G6-G5, 44/88, m2  (388 / 141 N)
+
+%% ============================ SHAFT DATA ==============================
+% loads: one row per loaded gear  [x (mm), F_V (N), F_H (N), face width b (mm)]
+% Countershaft: the driven gear and the driving pinion get opposite
+% tangential forces; radial forces act the same way.
+% gname/gx: all gears on the shaft (deflection is reported at each).
+% ref: hand-calculated deflection at each gear and the largest deflection
+%      between the bearings (doc geometry), in mm.
+S = struct([]);
+
+% ---------------- INPUT SHAFT ----------------
+S(1).name  = 'INPUT SHAFT';
+S(1).seg   = [-60 -8 20; -8 8 25; 8 127 30; 127 143 25];      % [x_from x_to d]
+S(1).sup   = [0 135];
+S(1).gname = {'G3','G1'};  S(1).gx = [30 102];
+S(1).cs(1) = mkcase('low',  [102 Fr_L1 Ft_L1 24], [0.00172 0.00243], 0.00305);
+S(1).cs(2) = mkcase('high', [30 Fr_H1 Ft_H1 20],  [0.00082 0.00067], 0.00109);
+
+% ---------------- COUNTERSHAFT ----------------
+S(2).name  = 'COUNTERSHAFT';
+if strcmp(geometry, 'doc')
+    S(2).seg = [-10 10 30; 10 288 38; 288 308 30];
+else
+    S(2).seg = [-7.5 7.5 25; 7.5 290.5 38; 290.5 305.5 25];
+end
+S(2).sup   = [0 298];
+S(2).gname = {'G4','G2','G6','G8'};  S(2).gx = [30 102 185 263];
+S(2).cs(1) = mkcase('low',  [102 Fr_L1 Ft_L1 24; 263 Fr_L2 -Ft_L2 36], ...
+                    [0.00460 0.01400 0.01865 0.00996], 0.01867);
+S(2).cs(2) = mkcase('high', [30 Fr_H1 Ft_H1 20; 185 Fr_H2 -Ft_H2 20], ...
+                    [0.00214 0.00676 0.00819 0.00329], 0.00846);
+
+% ---------------- OUTPUT SHAFT ----------------
+S(3).name  = 'OUTPUT SHAFT';
+if strcmp(geometry, 'doc')
+    S(3).seg = [147 167 40; 167 288 45; 288 308 40; 308 400 38];
+else
+    S(3).seg = [149.5 164.5 25; 164.5 289.5 45; 289.5 400 35];
+end
+S(3).sup   = [157 298];
+S(3).gname = {'G5','G7'};  S(3).gx = [185 263];
+S(3).cs(1) = mkcase('low',  [263 Fr_L2 Ft_L2 36], [0.00148 0.00233], 0.00290);
+S(3).cs(2) = mkcase('high', [185 Fr_H2 Ft_H2 20], [0.00024 0.00021], 0.00033);
+
+% The hand-calculated deflections belong to the doc geometry
+if ~strcmp(geometry, 'doc') || distribute
+    for s = 1:3
+        for c = 1:2
+            S(s).cs(c).ref(:) = NaN;  S(s).cs(c).refmax = NaN;
+        end
+    end
+end
+
+fprintf('=====================================================================\n');
+fprintf(' 1-D FEM OF THE TRANSMISSION SHAFTS - DEFLECTION  (geometry: %s)\n', geometry);
+fprintf(' Limit for gear deflection: 0.13 mm\n');
+fprintf('=====================================================================\n');
+
+%% ============================= ANALYSIS ===============================
+for s = 1:numel(S)
+    sh = S(s);
+
+    % ---- mesh: nodes at every diameter step, bearing and gear
+    key = [sh.seg(:,1); sh.seg(end,2); sh.sup(:); sh.gx(:)];
+    if distribute
+        for c = 1:2
+            L = sh.cs(c).loads;
+            key = [key; L(:,1) - L(:,4)/2; L(:,1) + L(:,4)/2];      %#ok<AGROW>
+        end
+    end
+    key = unique(round(key*1e6)/1e6);
+    x = key(1);
+    for k = 1:numel(key)-1
+        nsub = max(1, ceil((key(k+1) - key(k))/h_max - 1e-9));
+        x = [x, key(k) + (1:nsub)*(key(k+1) - key(k))/nsub];          %#ok<AGROW>
+    end
+    x  = x(:)';  nn = numel(x);  ne = nn - 1;
+    xm = (x(1:end-1) + x(2:end))/2;
+    d  = zeros(1, ne);
+    for e = 1:ne
+        d(e) = diameter_at(sh.seg, xm(e));
+    end
+    I = pi*d.^4/64;
+
+    % ---- global stiffness matrix
+    K = zeros(2*nn);
+    for e = 1:ne
+        L   = x(e+1) - x(e);
+        dof = [2*e-1, 2*e, 2*e+1, 2*e+2];
+        K(dof, dof) = K(dof, dof) + beam_stiffness(E*I(e), L, ngp);
+    end
+
+    % ---- supports: simple supports at the bearings (v = 0)
+    na    = node_at(x, sh.sup(1));   nb = node_at(x, sh.sup(2));
+    fixed = [2*na-1, 2*nb-1];
+    free  = setdiff(1:2*nn, fixed);
+
+    fprintf('\n %s   (%d elements, %d nodes, bearings at x = %g and %g mm)\n', ...
+            sh.name, ne, nn, sh.sup(1), sh.sup(2));
+
+    res = struct([]);
+    for c = 1:2
+        cs = sh.cs(c);
+        U = zeros(2*nn, 2);
+        for p = 1:2                                    % p = 1: V plane, p = 2: H plane
+            F = load_vector(x, cs.loads(:, [1, 1+p, 4]), distribute);
+            u = zeros(2*nn, 1);
+            u(free) = K(free, free) \ F(free);
+            U(:, p) = u;
+        end
+        vV = U(1:2:end, 1);  vH = U(1:2:end, 2);
+        v  = sqrt(vV.^2 + vH.^2);
+
+        % ---- deflection output
+        fprintf('\n   %s gear\n', cs.name);
+        fprintf('   %-24s %8s %11s %11s %11s %11s %8s\n', 'point', 'x (mm)', 'v_V (mm)', ...
+                'v_H (mm)', 'total (mm)', 'hand calc', 'diff');
+        for g = 1:numel(sh.gx)
+            n = node_at(x, sh.gx(g));
+            loaded = any(abs(cs.loads(:,1) - sh.gx(g)) < 1e-9);
+            if loaded, tag = ' (loaded)'; else, tag = ''; end
+            prow([sh.gname{g}, tag], sh.gx(g), abs(vV(n)), abs(vH(n)), v(n), cs.ref(g));
+        end
+        span = x >= sh.sup(1) & x <= sh.sup(2);
+        vin  = v;  vin(~span) = 0;
+        [vmax, iv] = max(vin);
+        prow('max between bearings', x(iv), abs(vV(iv)), abs(vH(iv)), vmax, cs.refmax);
+        [vend, ie] = max(v);
+        if ie ~= iv
+            prow('max incl. shaft ends', x(ie), abs(vV(ie)), abs(vH(ie)), vend, NaN);
+        end
+
+        res(c).vV = vV;  res(c).vH = vH;  res(c).v = v;  res(c).name = cs.name;
+    end
+
+    % ---- deflection plots
+    if make_plots
+        figure('Name', [sh.name, ' - deflection'], 'Color', 'w', 'Position', [80 80 820 600]);
+        for c = 1:2
+            subplot(2, 1, c); hold on; grid on;
+            plot(x, res(c).vV*1000, 'b--', x, res(c).vH*1000, 'g--', x, res(c).v*1000, 'r-', 'LineWidth', 1.5);
+            plot(sh.sup, [0 0], 'k^', 'MarkerFaceColor', 'k', 'MarkerSize', 8);
+            yl = ylim;
+            for g = 1:numel(sh.gx)
+                plot([sh.gx(g) sh.gx(g)], yl, 'k:');
+                text(sh.gx(g), yl(2), [' ', sh.gname{g}], 'VerticalAlignment', 'top');
+            end
+            xlim([x(1) x(end)]);
+            ylabel('deflection (\mum)');
+            title(sprintf('%s - %s gear', sh.name, res(c).name));
+            legend('V plane', 'H plane', 'total', 'bearings', 'Location', 'best');
+        end
+        xlabel('x (mm)');
+    end
+end
+fprintf('\n');
+end
+
+%% ============================ FUNCTIONS ===============================
+function cs = mkcase(name, loads, ref, refmax)
+% one load case of a shaft, with the hand-calculated deflections
+cs.name = name;  cs.loads = loads;  cs.ref = ref;  cs.refmax = refmax;
+end
+
+function [xi, w] = gauss_points(n)
+% Gauss-Legendre points and weights on [-1, 1]
+switch n
+    case 1, xi = 0;                          w = 2;
+    case 2, xi = [-1 1]/sqrt(3);             w = [1 1];
+    case 3, xi = [-sqrt(3/5) 0 sqrt(3/5)];   w = [5 8 5]/9;
+    otherwise
+        a = sqrt(3/7 - 2/7*sqrt(6/5));  b = sqrt(3/7 + 2/7*sqrt(6/5));
+        xi = [-b -a a b];
+        w  = [(18-sqrt(30))/36, (18+sqrt(30))/36, (18+sqrt(30))/36, (18-sqrt(30))/36];
+end
+end
+
+function N = hermite_N(xi, L)
+% cubic Hermite shape functions [v1 theta1 v2 theta2], xi in [-1, 1]
+N = [(1-xi)^2*(2+xi)/4, L*(1-xi)^2*(1+xi)/8, (1+xi)^2*(2-xi)/4, L*(1+xi)^2*(xi-1)/8];
+end
+
+function B = hermite_B(xi, L)
+% curvature matrix B = d2N/dx2 = (4/L^2) d2N/dxi2
+B = (4/L^2)*[1.5*xi, L*(3*xi-1)/4, -1.5*xi, L*(3*xi+1)/4];
+end
+
+function ke = beam_stiffness(EI, L, ngp)
+% k = int_0^L B' EI B dx = sum_i w_i B(xi_i)' EI B(xi_i) (L/2)
+[xi, w] = gauss_points(ngp);
+ke = zeros(4);
+for i = 1:numel(xi)
+    B  = hermite_B(xi(i), L);
+    ke = ke + B'*EI*B*(L/2)*w(i);
+end
+end
+
+function F = load_vector(x, loads, distribute)
+% loads: [x_gear, F, b]. Point load at the gear node, or a uniform load
+% F/b over the face width with consistent nodal loads (Gauss quadrature).
+nn = numel(x);  F = zeros(2*nn, 1);
+for g = 1:size(loads, 1)
+    xg = loads(g, 1);  P = loads(g, 2);  b = loads(g, 3);
+    if ~distribute
+        n = node_at(x, xg);
+        F(2*n-1) = F(2*n-1) + P;
+    else
+        q = P/b;  a = xg - b/2;  c = xg + b/2;
+        [xi, w] = gauss_points(3);
+        for e = 1:nn-1
+            if x(e) >= a - 1e-9 && x(e+1) <= c + 1e-9
+                L  = x(e+1) - x(e);
+                fe = zeros(4, 1);
+                for i = 1:3
+                    fe = fe + hermite_N(xi(i), L)'*q*(L/2)*w(i);
+                end
+                dof = [2*e-1, 2*e, 2*e+1, 2*e+2];
+                F(dof) = F(dof) + fe;
+            end
+        end
+    end
+end
+end
+
+function d = diameter_at(seg, xq)
+for k = 1:size(seg, 1)
+    if xq >= seg(k,1) && xq < seg(k,2)
+        d = seg(k,3);  return;
+    end
+end
+d = seg(end, 3);
+end
+
+function n = node_at(x, xq)
+[dist, n] = min(abs(x - xq));
+if dist > 1e-6
+    error('No node at x = %g', xq);
+end
+end
+
+function prow(label, xp, vV, vH, v, ref)
+% print one deflection row, with the hand calculation and the difference if known
+if isnan(ref)
+    fprintf('   %-24s %8g %11.5f %11.5f %11.5f\n', label, xp, vV, vH, v);
+else
+    fprintf('   %-24s %8g %11.5f %11.5f %11.5f %11.5f %7.1f%%\n', label, xp, vV, vH, v, ref, ...
+            (v - ref)/ref*100);
+end
+end

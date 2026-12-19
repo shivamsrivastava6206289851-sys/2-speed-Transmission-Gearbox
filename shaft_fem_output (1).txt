@@ -1,0 +1,55 @@
+=====================================================================
+ 1-D FEM OF THE TRANSMISSION SHAFTS - DEFLECTION  (geometry: doc)
+ Limit for gear deflection: 0.13 mm
+=====================================================================
+
+ INPUT SHAFT   (102 elements, 103 nodes, bearings at x = 0 and 135 mm)
+
+   low gear
+   point                      x (mm)    v_V (mm)    v_H (mm)  total (mm)   hand calc     diff
+   G3                             30     0.00059     0.00162     0.00172     0.00172     0.1%
+   G1 (loaded)                   102     0.00083     0.00228     0.00243     0.00243    -0.0%
+   max between bearings           76     0.00104     0.00287     0.00305     0.00305    -0.0%
+   max incl. shaft ends          -60     0.00125     0.00345     0.00367
+
+   high gear
+   point                      x (mm)    v_V (mm)    v_H (mm)  total (mm)   hand calc     diff
+   G3 (loaded)                    30     0.00028     0.00077     0.00082     0.00082     0.3%
+   G1                            102     0.00023     0.00062     0.00067     0.00067    -0.7%
+   max between bearings           58     0.00037     0.00102     0.00109     0.00109    -0.1%
+   max incl. shaft ends          -60     0.00066     0.00181     0.00192
+
+ COUNTERSHAFT   (160 elements, 161 nodes, bearings at x = 0 and 298 mm)
+
+   low gear
+   point                      x (mm)    v_V (mm)    v_H (mm)  total (mm)   hand calc     diff
+   G4                             30     0.00432     0.00158     0.00460     0.00460    -0.0%
+   G2 (loaded)                   102     0.01254     0.00622     0.01400     0.01400    -0.0%
+   G6                            185     0.01415     0.01215     0.01865     0.01865    -0.0%
+   G8 (loaded)                   263     0.00634     0.00768     0.00996     0.00996    -0.0%
+   max between bearings      181.048     0.01430     0.01200     0.01867     0.01867    -0.0%
+
+   high gear
+   point                      x (mm)    v_V (mm)    v_H (mm)  total (mm)   hand calc     diff
+   G4 (loaded)                    30     0.00127     0.00172     0.00214     0.00214     0.1%
+   G2                            102     0.00354     0.00575     0.00676     0.00676    -0.0%
+   G6 (loaded)                   185     0.00389     0.00721     0.00819     0.00819    -0.0%
+   G8                            263     0.00151     0.00292     0.00329     0.00329    -0.1%
+   max between bearings      163.262     0.00409     0.00740     0.00846     0.00846    -0.0%
+
+ OUTPUT SHAFT   (127 elements, 128 nodes, bearings at x = 157 and 298 mm)
+
+   low gear
+   point                      x (mm)    v_V (mm)    v_H (mm)  total (mm)   hand calc     diff
+   G5                            185     0.00051     0.00139     0.00148     0.00148     0.1%
+   G7 (loaded)                   263     0.00080     0.00219     0.00233     0.00233     0.0%
+   max between bearings          235     0.00099     0.00273     0.00290     0.00290     0.0%
+   max incl. shaft ends          400     0.00275     0.00756     0.00804
+
+   high gear
+   point                      x (mm)    v_V (mm)    v_H (mm)  total (mm)   hand calc     diff
+   G5 (loaded)                   185     0.00008     0.00022     0.00024     0.00024    -1.8%
+   G7                            263     0.00007     0.00019     0.00021     0.00021    -2.1%
+   max between bearings          219     0.00011     0.00031     0.00033     0.00033     1.1%
+   max incl. shaft ends          400     0.00022     0.00061     0.00065
+
